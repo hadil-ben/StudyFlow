@@ -1,0 +1,35 @@
+
+package com.studyflow.patterns.observer;
+
+import com.studyflow.model.Reminder;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+public class Publisher {
+
+    private final List<Subscriber> subscribers = new ArrayList<>();
+
+    // Register a subscriber
+    public void subscribe(Subscriber subscriber) {
+        Objects.requireNonNull(subscriber);
+
+        if (!subscribers.contains(subscriber)) {
+            subscribers.add(subscriber);
+        }
+    }
+
+    // Remove a subscriber
+    public void unsubscribe(Subscriber subscriber) {
+        subscribers.remove(subscriber);
+    }
+
+    // Notify all subscribers
+    public void notifySubscribers(Reminder reminder) {
+
+        for (Subscriber subscriber : List.copyOf(subscribers)) {
+            subscriber.update(reminder);
+        }
+    }
+}
