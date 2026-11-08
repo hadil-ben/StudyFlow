@@ -3,6 +3,7 @@ package com.studyflow.service;
 import com.studyflow.model.Task;
 import com.studyflow.model.StudyFlowNotification;
 import com.studyflow.patterns.observer.Publisher;
+import com.studyflow.patterns.factory.TaskNotificationCreator;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -17,12 +18,17 @@ public class TaskService {
     private final Map<UUID, Task> tasks = new LinkedHashMap<>();
     private final Map<UUID, java.util.Set<StudyFlowNotification.Type>> sentNotifications = new LinkedHashMap<>();
     private final Publisher publisher;
+    private final TaskNotificationCreator notificationCreator;
 
-    public TaskService(Publisher publisher) {
+    public TaskService(Publisher publisher, TaskNotificationCreator notificationCreator) {
         if (publisher == null) {
             throw new IllegalArgumentException("Publisher cannot be null.");
         }
+        if (notificationCreator == null) {
+            throw new IllegalArgumentException("Task notification creator cannot be null.");
+        }
         this.publisher = publisher;
+        this.notificationCreator = notificationCreator;
     }
 
     public synchronized void addTask(Task task) {
@@ -89,8 +95,8 @@ public class TaskService {
         java.util.Set<StudyFlowNotification.Type> sent = sentNotifications.computeIfAbsent(
                 task.getId(), ignored -> new java.util.HashSet<>());
         if (sent.add(type)) {
-            publisher.notifySubscribers(new StudyFlowNotification(task.getId(), task.getTitle(),
-                    StudyFlowNotification.Source.TASK, type, message, LocalDateTime.now()));
+            publisher.notifySubscribers(notificationCreator.createNotification(task.getId(),
+                    task.getTitle(), type, message));
         }
     }
 }

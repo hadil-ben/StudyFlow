@@ -49,11 +49,6 @@ public class StudyFlowNotification {
         this.timestamp = Objects.requireNonNull(timestamp);
     }
 
-    public static StudyFlowNotification reminderDue(Reminder reminder) {
-        return new StudyFlowNotification(reminder.getId(), reminder.getMessage(), Source.REMINDER,
-                Type.REMINDER_DUE, "Your reminder is due.", LocalDateTime.now());
-    }
-
     public UUID getId() { return id; }
     public UUID getSourceId() { return sourceId; }
     public String getSourceTitle() { return sourceTitle; }

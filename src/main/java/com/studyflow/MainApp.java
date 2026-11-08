@@ -33,6 +33,8 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import com.studyflow.patterns.observer.DesktopNotificationListener;
+import com.studyflow.patterns.factory.TaskNotificationCreator;
+import com.studyflow.patterns.factory.ReminderNotificationCreator;
 public class MainApp extends Application {
     private ScheduledService<Void> reminderChecker;
     private DashboardController dashboardController;
@@ -43,7 +45,7 @@ public class MainApp extends Application {
     public void start(Stage primaryStage) {
 
         Publisher publisher = new Publisher();
-        TaskService taskService = new TaskService(publisher);
+        TaskService taskService = new TaskService(publisher, new TaskNotificationCreator());
         notificationCenterController = new NotificationCenterController();
         publisher.subscribe(new NotificationCenterListener(notificationCenterController));
 
@@ -183,7 +185,7 @@ public class MainApp extends Application {
         content.getChildren().addAll(welcomeBlock, cards, dashboardColumns);
 
         // Create the reminder service
-        ReminderService reminderService = new ReminderService(publisher);
+        ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
         addReminderButton.setOnAction(event -> {
             String message = messageField.getText() == null ? "" : messageField.getText().trim();
             if (message.isEmpty()) {

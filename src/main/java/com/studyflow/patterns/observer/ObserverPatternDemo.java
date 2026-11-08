@@ -2,6 +2,7 @@ package com.studyflow.patterns.observer;
 
 import com.studyflow.model.Reminder;
 import com.studyflow.service.ReminderService;
+import com.studyflow.patterns.factory.ReminderNotificationCreator;
 
 import java.time.LocalDateTime;
 
@@ -20,7 +21,7 @@ public class ObserverPatternDemo {
         publisher.subscribe(desktop);
 
         // 4. Create ReminderService
-        ReminderService reminderService = new ReminderService(publisher);
+        ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
 
         // 5. Create a reminder scheduled in the past
         Reminder reminder = new Reminder(
