@@ -28,6 +28,7 @@ import com.studyflow.patterns.observer.DashboardListener;
 import com.studyflow.patterns.observer.NotificationCenterListener;
 import com.studyflow.service.ReminderService;
 import com.studyflow.service.TaskService;
+import com.studyflow.service.StudyFlowFacade;
 import com.studyflow.model.Reminder;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -46,6 +47,8 @@ public class MainApp extends Application {
 
         Publisher publisher = new Publisher();
         TaskService taskService = new TaskService(publisher, new TaskNotificationCreator());
+        ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
+        StudyFlowFacade studyFlowFacade = new StudyFlowFacade(taskService, reminderService);
         notificationCenterController = new NotificationCenterController();
         publisher.subscribe(new NotificationCenterListener(notificationCenterController));
 
@@ -123,7 +126,7 @@ public class MainApp extends Application {
         VBox remindersCard = createCard("Upcoming Reminders", "0", "\u25F7");
         Label reminderCount = (Label) remindersCard.lookup("#reminder-count");
         Label taskCount = (Label) tasksCard.lookup("#task-count");
-        taskController = new TaskController(taskService, taskCount);
+        taskController = new TaskController(studyFlowFacade, taskCount);
 
         cards.add(subjectsCard, 0, 0);
         cards.add(tasksCard, 1, 0);
@@ -184,8 +187,6 @@ public class MainApp extends Application {
         VBox.setVgrow(dashboardColumns, Priority.ALWAYS);
         content.getChildren().addAll(welcomeBlock, cards, dashboardColumns);
 
-        // Create the reminder service
-        ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
         addReminderButton.setOnAction(event -> {
             String message = messageField.getText() == null ? "" : messageField.getText().trim();
             if (message.isEmpty()) {
@@ -212,7 +213,7 @@ public class MainApp extends Application {
             LocalDateTime triggerTime = LocalDateTime.of(datePicker.getValue(), time);
             Reminder reminder = new Reminder(message, triggerTime);
             try {
-                reminderService.addReminder(reminder);
+                studyFlowFacade.addReminder(reminder);
                 dashboardController.displayScheduledReminder(reminder);
                 validationMessage.setStyle("-fx-text-fill: #2F855A;");
                 validationMessage.setText("Reminder added successfully.");
@@ -246,8 +247,8 @@ public class MainApp extends Application {
                 return new javafx.concurrent.Task<>() {
                     @Override
                     protected Void call() {
-                        reminderService.checkDueReminders();
-                        taskService.checkTaskNotifications();
+                        studyFlowFacade.checkDueReminders();
+                        studyFlowFacade.checkTaskNotifications();
                         return null;
                     }
                 };

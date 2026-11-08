@@ -1,7 +1,7 @@
 package com.studyflow.controller;
 
 import com.studyflow.model.Task;
-import com.studyflow.service.TaskService;
+import com.studyflow.service.StudyFlowFacade;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -29,7 +29,7 @@ public class TaskController {
     private static final DateTimeFormatter DUE_FORMAT =
             DateTimeFormatter.ofPattern("MMM d, HH:mm");
 
-    private final TaskService taskService;
+    private final StudyFlowFacade studyFlowFacade;
     private final Label taskCountLabel;
     private final ListView<Task> taskList = new ListView<>();
     private final TextField titleField = new TextField();
@@ -40,8 +40,8 @@ public class TaskController {
     private final Timeline statusRefresh;
     private final VBox view;
 
-    public TaskController(TaskService taskService, Label taskCountLabel) {
-        this.taskService = taskService;
+    public TaskController(StudyFlowFacade studyFlowFacade, Label taskCountLabel) {
+        this.studyFlowFacade = studyFlowFacade;
         this.taskCountLabel = taskCountLabel;
         this.view = createView();
         refreshTasks();
@@ -117,7 +117,7 @@ public class TaskController {
 
         Task task = new Task(title, descriptionField.getText(),
                 LocalDateTime.of(dueDatePicker.getValue(), dueTime));
-        taskService.addTask(task);
+        studyFlowFacade.addTask(task);
         clearForm();
         validationMessage.setStyle("-fx-font-size: 11px; -fx-text-fill: #278151;");
         validationMessage.setText("Task added successfully.");
@@ -141,8 +141,8 @@ public class TaskController {
             Platform.runLater(this::refreshTasks);
             return;
         }
-        taskList.setItems(FXCollections.observableArrayList(taskService.getAllTasks()));
-        taskCountLabel.setText(Integer.toString(taskService.getAllTasks().size()));
+        taskList.setItems(FXCollections.observableArrayList(studyFlowFacade.getAllTasks()));
+        taskCountLabel.setText(Integer.toString(studyFlowFacade.getAllTasks().size()));
         taskList.refresh();
     }
 
@@ -177,13 +177,13 @@ public class TaskController {
             completeButton.getStyleClass().add("secondary-button");
             completeButton.setDisable(task.getStatus() == Task.Status.COMPLETED);
             completeButton.setOnAction(event -> {
-                taskService.markTaskCompleted(task.getId());
+                studyFlowFacade.markTaskCompleted(task.getId());
                 refreshTasks();
             });
             Button deleteButton = new Button("Delete");
             deleteButton.getStyleClass().add("danger-button");
             deleteButton.setOnAction(event -> {
-                taskService.deleteTask(task.getId());
+                studyFlowFacade.deleteTask(task.getId());
                 refreshTasks();
             });
             HBox actions = new HBox(5, completeButton, deleteButton);
