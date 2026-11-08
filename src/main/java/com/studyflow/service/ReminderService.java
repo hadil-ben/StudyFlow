@@ -1,6 +1,7 @@
 package com.studyflow.service;
 
 import com.studyflow.model.Reminder;
+import com.studyflow.model.StudyFlowNotification;
 import com.studyflow.patterns.observer.Publisher;
 
 import java.time.LocalDateTime;
@@ -90,5 +91,6 @@ public class ReminderService {
         reminder.trigger();
 
         publisher.notifySubscribers(reminder);
+        publisher.notifySubscribers(StudyFlowNotification.reminderDue(reminder));
     }
 }

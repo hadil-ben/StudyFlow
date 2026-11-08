@@ -2,6 +2,7 @@
 package com.studyflow.patterns.observer;
 
 import com.studyflow.model.Reminder;
+import com.studyflow.model.StudyFlowNotification;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,12 @@ public class Publisher {
 
         for (Subscriber subscriber : List.copyOf(subscribers)) {
             subscriber.update(reminder);
+        }
+    }
+
+    public void notifySubscribers(StudyFlowNotification notification) {
+        for (Subscriber subscriber : List.copyOf(subscribers)) {
+            subscriber.update(notification);
         }
     }
 }

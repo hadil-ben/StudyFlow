@@ -3,7 +3,6 @@ package com.studyflow;
 
 import javafx.application.Application;
 import javafx.concurrent.ScheduledService;
-import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -13,16 +12,22 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import com.studyflow.controller.DashboardController;
+import com.studyflow.controller.TaskController;
+import com.studyflow.controller.NotificationCenterController;
 import com.studyflow.patterns.observer.Publisher;
 import com.studyflow.patterns.observer.DashboardListener;
+import com.studyflow.patterns.observer.NotificationCenterListener;
 import com.studyflow.service.ReminderService;
+import com.studyflow.service.TaskService;
 import com.studyflow.model.Reminder;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -30,35 +35,41 @@ import java.time.format.DateTimeParseException;
 import com.studyflow.patterns.observer.DesktopNotificationListener;
 public class MainApp extends Application {
     private ScheduledService<Void> reminderChecker;
+    private DashboardController dashboardController;
+    private TaskController taskController;
+    private NotificationCenterController notificationCenterController;
 
     @Override
     public void start(Stage primaryStage) {
 
+        Publisher publisher = new Publisher();
+        TaskService taskService = new TaskService(publisher);
+        notificationCenterController = new NotificationCenterController();
+        publisher.subscribe(new NotificationCenterListener(notificationCenterController));
+
         // Main layout
         BorderPane root = new BorderPane();
-        root.setStyle("-fx-background-color: #F5F7FB;");
+        root.getStyleClass().add("app-root");
 
         // 1. Sidebar
-        VBox sidebar = new VBox(25);
-        sidebar.setPadding(new Insets(30, 20, 30, 20));
+        VBox sidebar = new VBox(9);
+        sidebar.getStyleClass().add("sidebar");
         sidebar.setPrefWidth(220);
-        sidebar.setStyle("-fx-background-color: #17243A;");
 
         Label logo = new Label("StudyFlow");
-        logo.setStyle(
-                "-fx-font-size: 25px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: white;"
-        );
+        logo.setStyle("-fx-font-size: 23px; -fx-font-weight: bold; -fx-text-fill: white; -fx-padding: 0 0 20 6;");
 
-        Label dashboardLink = createSidebarItem("Dashboard");
-        Label subjectsLink = createSidebarItem("My Subjects");
-        Label tasksLink = createSidebarItem("My Tasks");
-        Label remindersLink = createSidebarItem("Reminders");
-        Label sessionsLink = createSidebarItem("Study Sessions");
+        Label navCaption = new Label("WORKSPACE");
+        navCaption.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #8090A8; -fx-padding: 4 0 5 10;");
+        HBox dashboardLink = createSidebarItem("\u2302", "Dashboard", true);
+        HBox subjectsLink = createSidebarItem("\u25A4", "My Subjects", false);
+        HBox tasksLink = createSidebarItem("\u2713", "My Tasks", false);
+        HBox remindersLink = createSidebarItem("\u25F7", "Reminders", false);
+        HBox sessionsLink = createSidebarItem("\u25C9", "Study Sessions", false);
 
         sidebar.getChildren().addAll(
                 logo,
+                navCaption,
                 dashboardLink,
                 subjectsLink,
                 tasksLink,
@@ -69,46 +80,48 @@ public class MainApp extends Application {
         // 2. Header
         HBox header = new HBox();
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(25, 35, 25, 35));
-        header.setStyle("-fx-background-color: white;");
+        header.getStyleClass().add("dashboard-header");
 
         Label pageTitle = new Label("Dashboard");
-        pageTitle.setStyle(
-                "-fx-font-size: 24px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #17243A;"
-        );
+        pageTitle.setStyle("-fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #17243A;");
 
-        header.getChildren().add(pageTitle);
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        header.getChildren().addAll(pageTitle, headerSpacer, notificationCenterController.getBellNode());
 
         // 3. Main content
-        VBox content = new VBox(25);
-        content.setPadding(new Insets(30));
+        VBox content = new VBox(13);
+        content.getStyleClass().add("dashboard-content");
 
-        Label welcome = new Label("Welcome to StudyFlow!");
-        welcome.setStyle(
-                "-fx-font-size: 28px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #17243A;"
-        );
+        Label eyebrow = new Label("YOUR STUDY SPACE");
+        eyebrow.getStyleClass().add("eyebrow");
+        Label welcome = new Label("Welcome back to StudyFlow");
+        welcome.getStyleClass().add("welcome-title");
 
         Label subtitle = new Label(
                 "Stay organized. Make progress every day."
         );
-        subtitle.setStyle(
-                "-fx-font-size: 14px;" +
-                        "-fx-text-fill: #718096;"
-        );
+        subtitle.getStyleClass().add("welcome-subtitle");
+        VBox welcomeBlock = new VBox(3, eyebrow, welcome, subtitle);
 
         // Dashboard cards
         GridPane cards = new GridPane();
-        cards.setHgap(20);
-        cards.setVgap(20);
+        cards.setHgap(14);
+        cards.setVgap(12);
+        for (int i = 0; i < 3; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setHgrow(Priority.ALWAYS);
+            column.setFillWidth(true);
+            cards.getColumnConstraints().add(column);
+        }
+        cards.setMaxWidth(Double.MAX_VALUE);
 
-        VBox subjectsCard = createCard("My Subjects", "0");
-        VBox tasksCard = createCard("My Tasks", "0");
-        VBox remindersCard = createCard("Upcoming Reminders", "0");
+        VBox subjectsCard = createCard("My Subjects", "0", "\u25A4");
+        VBox tasksCard = createCard("My Tasks", "0", "\u2713");
+        VBox remindersCard = createCard("Upcoming Reminders", "0", "\u25F7");
         Label reminderCount = (Label) remindersCard.lookup("#reminder-count");
+        Label taskCount = (Label) tasksCard.lookup("#task-count");
+        taskController = new TaskController(taskService, taskCount);
 
         cards.add(subjectsCard, 0, 0);
         cards.add(tasksCard, 1, 0);
@@ -116,22 +129,13 @@ public class MainApp extends Application {
 
         // Upcoming reminders section
         Label remindersTitle = new Label("Upcoming Reminders");
-        remindersTitle.setStyle(
-                "-fx-font-size: 20px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #17243A;"
-        );
+        remindersTitle.getStyleClass().add("section-title");
 
         ListView<String> reminderList = new ListView<>();
         // Create the dashboard controller
-        DashboardController dashboardController =
-                new DashboardController(reminderList, reminderCount);
-
-// Create the publisher
-        Publisher publisher = new Publisher();
+        dashboardController = new DashboardController(reminderList, reminderCount);
 
 // Register the dashboard listener
-        // Register the desktop notification listener
         publisher.subscribe(new DesktopNotificationListener());
         publisher.subscribe(
                 new DashboardListener(dashboardController)
@@ -139,40 +143,44 @@ public class MainApp extends Application {
         reminderList.setPlaceholder(
                 new Label("No reminders yet. Your reminders will appear here.")
         );
-        reminderList.setPrefHeight(200);
+        reminderList.getStyleClass().add("reminder-list");
+        reminderList.setPrefHeight(190);
+        reminderList.setMinHeight(120);
 
         // Add reminder form
-        Label addReminderTitle = new Label("Add Reminder");
-        addReminderTitle.setStyle("-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #17243A;");
         TextField messageField = new TextField();
         messageField.setPromptText("Reminder message");
+        messageField.getStyleClass().add("text-field");
         DatePicker datePicker = new DatePicker();
         datePicker.setPromptText("Reminder date");
+        datePicker.getStyleClass().add("date-picker");
         TextField timeField = new TextField();
         timeField.setPromptText("Time (HH:mm)");
-        timeField.setPrefColumnCount(8);
+        timeField.setPrefColumnCount(4);
+        timeField.getStyleClass().add("text-field");
         Button addReminderButton = new Button("Add Reminder");
-        addReminderButton.setStyle("-fx-background-color: #3457D5; -fx-text-fill: white; -fx-font-weight: bold;");
+        addReminderButton.getStyleClass().add("primary-button");
         Label validationMessage = new Label();
-        validationMessage.setStyle("-fx-text-fill: #C53030;");
+        validationMessage.setStyle("-fx-font-size: 11px; -fx-text-fill: #C44545;");
         HBox reminderForm = new HBox(10, messageField, datePicker, timeField, addReminderButton);
         reminderForm.setAlignment(Pos.CENTER_LEFT);
-        messageField.setPrefWidth(260);
-        datePicker.setPrefWidth(160);
+        reminderForm.setSpacing(6);
+        messageField.setPrefWidth(105);
+        messageField.setMinWidth(70);
+        datePicker.setPrefWidth(110);
         HBox.setHgrow(messageField, Priority.ALWAYS);
 
-        content.getChildren().addAll(
-                welcome,
-                subtitle,
-                cards,
-                addReminderTitle,
-                reminderForm,
-                validationMessage,
-                remindersTitle,
-                reminderList
-        );
-
+        VBox remindersPanel = new VBox(8, remindersTitle, reminderForm, validationMessage, reminderList);
+        remindersPanel.setPadding(new Insets(10));
+        remindersPanel.getStyleClass().add("section-card");
         VBox.setVgrow(reminderList, Priority.ALWAYS);
+
+        HBox dashboardColumns = new HBox(14, taskController.getView(), remindersPanel);
+        HBox.setHgrow(taskController.getView(), Priority.ALWAYS);
+        HBox.setHgrow(remindersPanel, Priority.ALWAYS);
+        dashboardColumns.setMinHeight(0);
+        VBox.setVgrow(dashboardColumns, Priority.ALWAYS);
+        content.getChildren().addAll(welcomeBlock, cards, dashboardColumns);
 
         // Create the reminder service
         ReminderService reminderService = new ReminderService(publisher);
@@ -221,21 +229,23 @@ public class MainApp extends Application {
         root.setCenter(content);
 
         // 5. Create the scene
-        Scene scene = new Scene(root, 1100, 700);
+        Scene scene = new Scene(root, 1280, 740);
+        scene.getStylesheets().add(getClass().getResource("/com/studyflow/studyflow.css").toExternalForm());
 
         primaryStage.setTitle("StudyFlow - Dashboard");
-        primaryStage.setMinWidth(900);
-        primaryStage.setMinHeight(600);
+        primaryStage.setMinWidth(1050);
+        primaryStage.setMinHeight(680);
         primaryStage.setScene(scene);
         primaryStage.show();
 
         reminderChecker = new ScheduledService<>() {
             @Override
-            protected Task<Void> createTask() {
-                return new Task<>() {
+            protected javafx.concurrent.Task<Void> createTask() {
+                return new javafx.concurrent.Task<>() {
                     @Override
                     protected Void call() {
                         reminderService.checkDueReminders();
+                        taskService.checkTaskNotifications();
                         return null;
                     }
                 };
@@ -251,53 +261,44 @@ public class MainApp extends Application {
         if (reminderChecker != null) {
             reminderChecker.cancel();
         }
+        if (taskController != null) {
+            taskController.close();
+        }
+        if (notificationCenterController != null) {
+            notificationCenterController.close();
+        }
     }
 
-    private Label createSidebarItem(String text) {
-
-        Label item = new Label(text);
-
-        item.setStyle(
-                "-fx-font-size: 15px;" +
-                        "-fx-text-fill: #CBD5E1;" +
-                        "-fx-cursor: hand;"
-        );
-
+    private HBox createSidebarItem(String iconText, String text, boolean selected) {
+        Label icon = new Label(iconText);
+        icon.getStyleClass().add("sidebar-icon");
+        Label title = new Label(text);
+        HBox item = new HBox(12, icon, title);
+        item.getStyleClass().add("sidebar-item");
+        if (selected) {
+            item.getStyleClass().add("sidebar-item-selected");
+        }
         return item;
     }
 
-    private VBox createCard(String title, String value) {
-
-        VBox card = new VBox(12);
-        card.setPadding(new Insets(20));
-        card.setPrefWidth(220);
-        card.setMinHeight(120);
-
-        card.setStyle(
-                "-fx-background-color: white;" +
-                        "-fx-background-radius: 12;" +
-                        "-fx-border-color: #E5EAF1;" +
-                        "-fx-border-radius: 12;"
-        );
-
+    private VBox createCard(String title, String value, String iconText) {
         Label titleLabel = new Label(title);
-        titleLabel.setStyle(
-                "-fx-font-size: 14px;" +
-                        "-fx-text-fill: #718096;"
-        );
-
+        titleLabel.getStyleClass().add("stat-card-title");
+        Label icon = new Label(iconText);
+        icon.getStyleClass().add("stat-card-icon");
+        HBox cardHeading = new HBox(8, icon, titleLabel);
+        cardHeading.setAlignment(Pos.CENTER_LEFT);
         Label valueLabel = new Label(value);
         if ("Upcoming Reminders".equals(title)) {
             valueLabel.setId("reminder-count");
+        } else if ("My Tasks".equals(title)) {
+            valueLabel.setId("task-count");
         }
-        valueLabel.setStyle(
-                "-fx-font-size: 30px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-text-fill: #17243A;"
-        );
-
-        card.getChildren().addAll(titleLabel, valueLabel);
-
+        valueLabel.getStyleClass().add("stat-card-value");
+        VBox card = new VBox(5, cardHeading, valueLabel);
+        card.getStyleClass().add("stat-card");
+        card.setMaxWidth(Double.MAX_VALUE);
+        card.setMinHeight(78);
         return card;
     }
 
