@@ -14,11 +14,10 @@ public class ObserverPatternDemo {
 
         // 2. Create subscribers
         Subscriber desktop = new DesktopNotificationListener();
-        Subscriber dashboard = new DashboardListener();
+
 
         // 3. Register subscribers
         publisher.subscribe(desktop);
-        publisher.subscribe(dashboard);
 
         // 4. Create ReminderService
         ReminderService reminderService = new ReminderService(publisher);
