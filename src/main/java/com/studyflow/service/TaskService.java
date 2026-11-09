@@ -2,7 +2,7 @@ package com.studyflow.service;
 
 import com.studyflow.model.Task;
 import com.studyflow.model.StudyFlowNotification;
-import com.studyflow.patterns.observer.Publisher;
+import com.studyflow.patterns.observer.NotificationDispatcher;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
 
 import java.time.LocalDate;
@@ -17,12 +17,12 @@ public class TaskService {
 
     private final Map<UUID, Task> tasks = new LinkedHashMap<>();
     private final Map<UUID, java.util.Set<StudyFlowNotification.Type>> sentNotifications = new LinkedHashMap<>();
-    private final Publisher publisher;
+    private final NotificationDispatcher publisher;
     private final TaskNotificationCreator notificationCreator;
 
-    public TaskService(Publisher publisher, TaskNotificationCreator notificationCreator) {
+    public TaskService(NotificationDispatcher publisher, TaskNotificationCreator notificationCreator) {
         if (publisher == null) {
-            throw new IllegalArgumentException("Publisher cannot be null.");
+            throw new IllegalArgumentException("Notification dispatcher cannot be null.");
         }
         if (notificationCreator == null) {
             throw new IllegalArgumentException("Task notification creator cannot be null.");

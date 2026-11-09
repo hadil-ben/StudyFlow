@@ -2,7 +2,7 @@ package com.studyflow.service;
 
 import com.studyflow.model.Reminder;
 import com.studyflow.model.StudyFlowNotification;
-import com.studyflow.patterns.observer.Publisher;
+import com.studyflow.patterns.observer.NotificationDispatcher;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
 
 import java.time.LocalDateTime;
@@ -12,16 +12,16 @@ import java.util.UUID;
 
 public class ReminderService {
 
-    private final Publisher publisher;
+    private final NotificationDispatcher publisher;
     private final ReminderNotificationCreator notificationCreator;
 
     // Stores reminders using their unique IDs
     private final Map<UUID, Reminder> reminders = new LinkedHashMap<>();
 
     // Constructor injection
-    public ReminderService(Publisher publisher, ReminderNotificationCreator notificationCreator) {
+    public ReminderService(NotificationDispatcher publisher, ReminderNotificationCreator notificationCreator) {
         if (publisher == null) {
-            throw new IllegalArgumentException("Publisher cannot be null.");
+            throw new IllegalArgumentException("Notification dispatcher cannot be null.");
         }
         if (notificationCreator == null) {
             throw new IllegalArgumentException("Reminder notification creator cannot be null.");

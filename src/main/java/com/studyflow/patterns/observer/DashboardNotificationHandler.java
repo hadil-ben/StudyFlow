@@ -4,11 +4,11 @@ package com.studyflow.patterns.observer;
 import com.studyflow.controller.DashboardController;
 import com.studyflow.model.Reminder;
 
-public class DashboardListener implements Subscriber {
+public class DashboardNotificationHandler implements NotificationReceiver {
 
     private final DashboardController dashboardController;
 
-    public DashboardListener(DashboardController dashboardController) {
+    public DashboardNotificationHandler(DashboardController dashboardController) {
         this.dashboardController = dashboardController;
     }
 

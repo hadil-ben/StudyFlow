@@ -10,11 +10,11 @@ public class ObserverPatternDemo {
 
     public static void main(String[] args) {
 
-        // 1. Create the Publisher
-        Publisher publisher = new Publisher();
+        // 1. Create the notification dispatcher
+        NotificationDispatcher publisher = new NotificationDispatcher();
 
-        // 2. Create subscribers
-        Subscriber desktop = new DesktopNotificationListener();
+        // 2. Create notification receivers
+        NotificationReceiver desktop = new ReminderNotificationHandler();
 
 
         // 3. Register subscribers

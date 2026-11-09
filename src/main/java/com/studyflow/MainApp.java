@@ -23,9 +23,9 @@ import javafx.util.Duration;
 import com.studyflow.controller.DashboardController;
 import com.studyflow.controller.TaskController;
 import com.studyflow.controller.NotificationCenterController;
-import com.studyflow.patterns.observer.Publisher;
-import com.studyflow.patterns.observer.DashboardListener;
-import com.studyflow.patterns.observer.NotificationCenterListener;
+import com.studyflow.patterns.observer.NotificationDispatcher;
+import com.studyflow.patterns.observer.DashboardNotificationHandler;
+import com.studyflow.patterns.observer.NotificationCenterHandler;
 import com.studyflow.service.ReminderService;
 import com.studyflow.service.TaskService;
 import com.studyflow.service.StudyFlowFacade;
@@ -33,7 +33,7 @@ import com.studyflow.model.Reminder;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
-import com.studyflow.patterns.observer.DesktopNotificationListener;
+import com.studyflow.patterns.observer.ReminderNotificationHandler;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
 public class MainApp extends Application {
@@ -45,12 +45,12 @@ public class MainApp extends Application {
     @Override
     public void start(Stage primaryStage) {
 
-        Publisher publisher = new Publisher();
+        NotificationDispatcher publisher = new NotificationDispatcher();
         TaskService taskService = new TaskService(publisher, new TaskNotificationCreator());
         ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
         StudyFlowFacade studyFlowFacade = new StudyFlowFacade(taskService, reminderService);
         notificationCenterController = new NotificationCenterController();
-        publisher.subscribe(new NotificationCenterListener(notificationCenterController));
+        publisher.subscribe(new NotificationCenterHandler(notificationCenterController));
 
         // Main layout
         BorderPane root = new BorderPane();
@@ -140,10 +140,10 @@ public class MainApp extends Application {
         // Create the dashboard controller
         dashboardController = new DashboardController(reminderList, reminderCount);
 
-// Register the dashboard listener
-        publisher.subscribe(new DesktopNotificationListener());
+// Register the dashboard notification handler
+        publisher.subscribe(new ReminderNotificationHandler());
         publisher.subscribe(
-                new DashboardListener(dashboardController)
+                new DashboardNotificationHandler(dashboardController)
         );
         reminderList.setPlaceholder(
                 new Label("No reminders yet. Your reminders will appear here.")

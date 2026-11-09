@@ -8,12 +8,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public class Publisher {
+public class NotificationDispatcher {
 
-    private final List<Subscriber> subscribers = new ArrayList<>();
+    private final List<NotificationReceiver> subscribers = new ArrayList<>();
 
     // Register a subscriber
-    public void subscribe(Subscriber subscriber) {
+    public void subscribe(NotificationReceiver subscriber) {
         Objects.requireNonNull(subscriber);
 
         if (!subscribers.contains(subscriber)) {
@@ -22,20 +22,20 @@ public class Publisher {
     }
 
     // Remove a subscriber
-    public void unsubscribe(Subscriber subscriber) {
+    public void unsubscribe(NotificationReceiver subscriber) {
         subscribers.remove(subscriber);
     }
 
     // Notify all subscribers
     public void notifySubscribers(Reminder reminder) {
 
-        for (Subscriber subscriber : List.copyOf(subscribers)) {
+        for (NotificationReceiver subscriber : List.copyOf(subscribers)) {
             subscriber.update(reminder);
         }
     }
 
     public void notifySubscribers(StudyFlowNotification notification) {
-        for (Subscriber subscriber : List.copyOf(subscribers)) {
+        for (NotificationReceiver subscriber : List.copyOf(subscribers)) {
             subscriber.update(notification);
         }
     }

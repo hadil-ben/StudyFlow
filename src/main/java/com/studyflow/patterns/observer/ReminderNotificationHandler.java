@@ -3,7 +3,7 @@ package com.studyflow.patterns.observer;
 
 import com.studyflow.model.Reminder;
 
-public class DesktopNotificationListener implements Subscriber {
+public class ReminderNotificationHandler implements NotificationReceiver {
 
     @Override
     public void update(Reminder reminder) {
