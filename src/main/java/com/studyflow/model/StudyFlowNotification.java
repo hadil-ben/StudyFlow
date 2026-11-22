@@ -30,7 +30,7 @@ public class StudyFlowNotification {
         REMINDER_DUE
     }
 
-    private final UUID id = UUID.randomUUID();
+    private final UUID id;
     private final UUID sourceId;
     private final String sourceTitle;
     private final Source source;
@@ -41,12 +41,19 @@ public class StudyFlowNotification {
 
     public StudyFlowNotification(UUID sourceId, String sourceTitle, Source source, Type type,
                                  String message, LocalDateTime timestamp) {
+        this(UUID.randomUUID(), sourceId, sourceTitle, source, type, message, timestamp, false);
+    }
+
+    public StudyFlowNotification(UUID id, UUID sourceId, String sourceTitle, Source source, Type type,
+                                 String message, LocalDateTime timestamp, boolean read) {
+        this.id = Objects.requireNonNull(id);
         this.sourceId = Objects.requireNonNull(sourceId);
         this.sourceTitle = Objects.requireNonNull(sourceTitle);
         this.source = Objects.requireNonNull(source);
         this.type = Objects.requireNonNull(type);
         this.message = Objects.requireNonNull(message);
         this.timestamp = Objects.requireNonNull(timestamp);
+        this.read = read;
     }
 
     public UUID getId() { return id; }

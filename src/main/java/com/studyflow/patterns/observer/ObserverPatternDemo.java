@@ -5,6 +5,7 @@ import com.studyflow.service.ReminderService;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 public class ObserverPatternDemo {
 
@@ -25,17 +26,18 @@ public class ObserverPatternDemo {
 
         // 5. Create a reminder scheduled in the past
         Reminder reminder = new Reminder(
+                UUID.randomUUID(),
                 "Prepare for Database Exam",
-                LocalDateTime.now().minusMinutes(1)
+                LocalDateTime.now().minusMinutes(1),
+                true,
+                false
         );
-
-// Simulate an already-triggered reminder
-        reminder.trigger();
 
         // 6. Add the reminder to the service
         reminderService.addReminder(reminder);
 
         // 7. Check due reminders
         reminderService.checkDueReminders();
+        reminderService.removeReminder(reminder.getId());
     }
 }

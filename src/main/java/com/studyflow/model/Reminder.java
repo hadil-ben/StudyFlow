@@ -22,6 +22,15 @@ public class Reminder {
         this.cancelled = false;
     }
 
+    public Reminder(UUID id, String message, LocalDateTime triggerTime,
+                    boolean triggered, boolean cancelled) {
+        this.id = id;
+        this.message = message;
+        this.triggerTime = triggerTime;
+        this.triggered = triggered;
+        this.cancelled = cancelled;
+    }
+
     // Getters
     public UUID getId() {
         return id;

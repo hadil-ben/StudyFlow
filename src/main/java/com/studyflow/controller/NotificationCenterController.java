@@ -1,6 +1,7 @@
 package com.studyflow.controller;
 
 import com.studyflow.model.StudyFlowNotification;
+import com.studyflow.service.StudyFlowFacade;
 import javafx.animation.PauseTransition;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
@@ -53,8 +54,14 @@ public class NotificationCenterController {
     private final FadeTransition temporaryFadeIn = new FadeTransition(Duration.millis(130));
     private FadeTransition temporaryFadeOut;
     private boolean showingAll;
+    private final StudyFlowFacade studyFlowFacade;
 
     public NotificationCenterController() {
+        this(null);
+    }
+
+    public NotificationCenterController(StudyFlowFacade studyFlowFacade) {
+        this.studyFlowFacade = studyFlowFacade;
         Label bellIcon = new Label("\uD83D\uDD14");
         bellIcon.setStyle("-fx-font-size: 22px; -fx-text-fill: #17243A;");
         bellButton.setText("");
@@ -103,6 +110,17 @@ public class NotificationCenterController {
         return bellNode;
     }
 
+    /** Adds persisted history without treating restored notifications as new events. */
+    public void restoreHistory(List<StudyFlowNotification> restoredNotifications) {
+        for (StudyFlowNotification notification : restoredNotifications) {
+            if (notification != null && notificationIds.add(notification.getId())) {
+                history.add(notification);
+            }
+        }
+        updateUnreadBadge();
+        refreshList();
+    }
+
     public void receive(StudyFlowNotification notification) {
         Platform.runLater(() -> {
             if (notification == null || !notificationIds.add(notification.getId())) {
@@ -125,6 +143,9 @@ public class NotificationCenterController {
         Button markAllRead = new Button("Mark all as read");
         markAllRead.setStyle(linkStyle());
         markAllRead.setOnAction(event -> {
+            if (studyFlowFacade != null) {
+                studyFlowFacade.markAllNotificationsAsRead();
+            }
             history.forEach(StudyFlowNotification::markRead);
             updateUnreadBadge();
             refreshList();
@@ -260,6 +281,10 @@ public class NotificationCenterController {
     }
 
     private void markRead(StudyFlowNotification notification) {
+        if (studyFlowFacade != null
+                && !studyFlowFacade.markNotificationAsRead(notification.getId())) {
+            return;
+        }
         notification.markRead();
         updateUnreadBadge();
         refreshList();

@@ -1,0 +1,239 @@
+@startuml StudyFlowClassDiagram
+title StudyFlow — Current Application Class Diagram
+left to right direction
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide empty members
+
+package "com.studyflow" <<Application>> {
+  class MainApp <<entry point>> {
+    - reminderChecker: ScheduledService<Void>
+    - dashboardController: DashboardController
+    - taskController: TaskController
+    - notificationCenterController: NotificationCenterController
+    + start(primaryStage: Stage): void
+    + stop(): void
+    + main(args: String[]): void
+  }
+}
+
+package "com.studyflow.controller" <<Controller / Presentation>> {
+  class TaskController <<Controller>> {
+    - studyFlowFacade: StudyFlowFacade
+    - taskCountLabel: Label
+    + TaskController(facade: StudyFlowFacade, taskCountLabel: Label)
+    + getView(): VBox
+    - addTask(): void
+    - refreshTasks(): void
+    + close(): void
+  }
+
+  class DashboardController <<Controller>> {
+    - reminderItems: ObservableList<String>
+    - upcomingReminderCount: Label
+    + displayScheduledReminder(reminder: Reminder): void
+    + displayReminder(reminder: Reminder): void
+  }
+
+  class NotificationCenterController <<Controller>> {
+    - history: List<StudyFlowNotification>
+    - notificationIds: Set<UUID>
+    - visibleItems: ObservableList<StudyFlowNotification>
+    + getBellNode(): Node
+    + receive(notification: StudyFlowNotification): void
+    + close(): void
+  }
+}
+
+package "com.studyflow.service" <<Service>> {
+  class StudyFlowFacade <<Facade>> {
+    - taskService: TaskService
+    - reminderService: ReminderService
+    + StudyFlowFacade(taskService: TaskService, reminderService: ReminderService)
+    + addTask(task: Task): void
+    + getAllTasks(): List<Task>
+    + markTaskCompleted(taskId: UUID): boolean
+    + deleteTask(taskId: UUID): boolean
+    + addReminder(reminder: Reminder): void
+    + checkTaskNotifications(): void
+    + checkDueReminders(): void
+  }
+
+  class TaskService {
+    - tasks: Map<UUID, Task>
+    - sentNotifications: Map<UUID, Set<StudyFlowNotification.Type>>
+    - publisher: Publisher
+    - notificationCreator: TaskNotificationCreator
+    + addTask(task: Task): void
+    + getAllTasks(): List<Task>
+    + markTaskCompleted(taskId: UUID): boolean
+    + deleteTask(taskId: UUID): boolean
+    + getOverdueTasks(): List<Task>
+    + checkTaskNotifications(): void
+    - publishOnce(task: Task, type: Type, message: String): void
+  }
+
+  class ReminderService {
+    - publisher: Publisher
+    - notificationCreator: ReminderNotificationCreator
+    - reminders: Map<UUID, Reminder>
+    + addReminder(reminder: Reminder): void
+    + removeReminder(id: UUID): void
+    + checkDueReminders(): void
+    + triggerReminder(reminder: Reminder): void
+  }
+}
+
+package "com.studyflow.model" <<Model>> {
+  class Task {
+    - id: UUID
+    - title: String
+    - description: String
+    - dueDate: LocalDateTime
+    - status: Status
+    + isOverdue(): boolean
+    + markCompleted(): void
+  }
+
+  class Reminder {
+    - id: UUID
+    - message: String
+    - triggerTime: LocalDateTime
+    - triggered: boolean
+    - cancelled: boolean
+    + trigger(): void
+    + reschedule(newTime: LocalDateTime): void
+    + cancel(): void
+  }
+
+  class StudyFlowNotification <<shared product>> {
+    - id: UUID
+    - sourceId: UUID
+    - sourceTitle: String
+    - source: Source
+    - type: Type
+    - message: String
+    - timestamp: LocalDateTime
+    - read: boolean
+    + markRead(): void
+    + isRead(): boolean
+  }
+  enum "Task.Status" as TaskStatus {
+    PENDING
+    COMPLETED
+  }
+  enum "StudyFlowNotification.Source" as NotificationSource {
+    TASK
+    REMINDER
+  }
+  enum "StudyFlowNotification.Type" as NotificationType {
+    UPCOMING_DEADLINE
+    DUE_TODAY
+    OVERDUE
+    COMPLETED
+    REMINDER_DUE
+  }
+}
+
+package "com.studyflow.patterns.observer" <<Observer — Behavioral>> {
+  class Publisher <<subject>> {
+    - subscribers: List<Subscriber>
+    + subscribe(subscriber: Subscriber): void
+    + unsubscribe(subscriber: Subscriber): void
+    + notifySubscribers(reminder: Reminder): void
+    + notifySubscribers(notification: StudyFlowNotification): void
+  }
+
+  interface Subscriber <<observer interface>> {
+    + update(reminder: Reminder): void
+    + update(notification: StudyFlowNotification): void
+  }
+
+  class DashboardListener <<concrete observer>> {
+    - dashboardController: DashboardController
+    + update(reminder: Reminder): void
+  }
+
+  class DesktopNotificationListener <<concrete observer>> {
+    + update(reminder: Reminder): void
+  }
+
+  class NotificationCenterListener <<concrete observer>> {
+    - controller: NotificationCenterController
+    + update(reminder: Reminder): void
+    + update(notification: StudyFlowNotification): void
+  }
+}
+
+package "com.studyflow.patterns.factory" <<Factory Method — Creational>> {
+  abstract class NotificationCreator <<abstract creator>> {
+    + createNotification(sourceId: UUID, sourceTitle: String, type: Type, message: String): StudyFlowNotification
+    # createProduct(sourceId: UUID, sourceTitle: String, type: Type, message: String, timestamp: LocalDateTime): StudyFlowNotification
+  }
+
+  class TaskNotificationCreator <<concrete creator>> {
+    # createProduct(sourceId: UUID, sourceTitle: String, type: Type, message: String, timestamp: LocalDateTime): StudyFlowNotification
+  }
+
+  class ReminderNotificationCreator <<concrete creator>> {
+    # createProduct(sourceId: UUID, sourceTitle: String, type: Type, message: String, timestamp: LocalDateTime): StudyFlowNotification
+  }
+}
+
+' Application wiring: MainApp constructs services, facade, controllers, and listeners.
+MainApp ..> Publisher : creates / registers
+MainApp ..> TaskService : constructs
+MainApp ..> ReminderService : constructs
+MainApp ..> StudyFlowFacade : constructs
+MainApp ..> TaskController : constructs
+MainApp ..> DashboardController : constructs
+MainApp ..> NotificationCenterController : constructs
+MainApp ..> DashboardListener : registers
+MainApp ..> DesktopNotificationListener : registers
+MainApp ..> NotificationCenterListener : registers
+
+' MVC/application dependencies.
+TaskController --> StudyFlowFacade : delegates task operations
+  StudyFlowFacade --> "1" TaskService : delegates
+  StudyFlowFacade --> "1" ReminderService : delegates
+TaskController ..> Task : creates / displays
+DashboardController ..> Reminder : displays
+NotificationCenterController ..> StudyFlowNotification : stores / displays
+
+' Services retain business rules and publish model events.
+TaskService "1" o--> "0..*" Task : manages
+ReminderService "1" o--> "0..*" Reminder : manages
+TaskService --> Publisher : publishes notifications
+ReminderService --> Publisher : publishes reminder + notification
+TaskService --> TaskNotificationCreator : creates task events
+ReminderService --> ReminderNotificationCreator : creates reminder event
+
+' Observer pattern: subject holds a collection of observers.
+Publisher "1" o--> "0..*" Subscriber : subscribers
+Subscriber <|.. DashboardListener
+Subscriber <|.. DesktopNotificationListener
+Subscriber <|.. NotificationCenterListener
+DashboardListener --> "1" DashboardController : updates
+NotificationCenterListener --> "1" NotificationCenterController : updates
+Publisher ..> Reminder : event overload
+Publisher ..> StudyFlowNotification : event overload
+
+' Factory Method pattern and shared product.
+NotificationCreator <|-- TaskNotificationCreator
+NotificationCreator <|-- ReminderNotificationCreator
+NotificationCreator ..> StudyFlowNotification : creates
+TaskNotificationCreator ..> Task : task data
+ReminderNotificationCreator ..> Reminder : reminder data
+
+Task --> TaskStatus
+StudyFlowNotification --> NotificationSource
+StudyFlowNotification --> NotificationType
+
+note bottom of MainApp
+  JavaFX view nodes are constructed directly in MainApp
+  and in the controllers; there is no separate View class
+  in the inspected application source.
+end note
+
+@enduml

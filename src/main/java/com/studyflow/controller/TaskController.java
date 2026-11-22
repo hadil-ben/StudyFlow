@@ -117,7 +117,12 @@ public class TaskController {
 
         Task task = new Task(title, descriptionField.getText(),
                 LocalDateTime.of(dueDatePicker.getValue(), dueTime));
-        studyFlowFacade.addTask(task);
+        try {
+            studyFlowFacade.addTask(task);
+        } catch (IllegalStateException exception) {
+            showPersistenceFailure("Task could not be saved. Please try again.");
+            return;
+        }
         clearForm();
         validationMessage.setStyle("-fx-font-size: 11px; -fx-text-fill: #278151;");
         validationMessage.setText("Task added successfully.");
@@ -177,14 +182,22 @@ public class TaskController {
             completeButton.getStyleClass().add("secondary-button");
             completeButton.setDisable(task.getStatus() == Task.Status.COMPLETED);
             completeButton.setOnAction(event -> {
-                studyFlowFacade.markTaskCompleted(task.getId());
-                refreshTasks();
+                try {
+                    studyFlowFacade.markTaskCompleted(task.getId());
+                    refreshTasks();
+                } catch (IllegalStateException exception) {
+                    showPersistenceFailure("Task completion could not be saved. Please try again.");
+                }
             });
             Button deleteButton = new Button("Delete");
             deleteButton.getStyleClass().add("danger-button");
             deleteButton.setOnAction(event -> {
-                studyFlowFacade.deleteTask(task.getId());
-                refreshTasks();
+                try {
+                    studyFlowFacade.deleteTask(task.getId());
+                    refreshTasks();
+                } catch (IllegalStateException exception) {
+                    showPersistenceFailure("Task could not be deleted. Please try again.");
+                }
             });
             HBox actions = new HBox(5, completeButton, deleteButton);
             actions.setAlignment(Pos.CENTER_RIGHT);
@@ -195,5 +208,10 @@ public class TaskController {
             setText(null);
             setGraphic(row);
         }
+    }
+
+    private void showPersistenceFailure(String message) {
+        validationMessage.setStyle("-fx-text-fill: #C53030;");
+        validationMessage.setText(message);
     }
 }

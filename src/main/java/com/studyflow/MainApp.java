@@ -7,6 +7,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Alert;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -29,10 +30,16 @@ import com.studyflow.patterns.observer.NotificationCenterHandler;
 import com.studyflow.service.ReminderService;
 import com.studyflow.service.TaskService;
 import com.studyflow.service.StudyFlowFacade;
+import com.studyflow.repository.DatabaseManager;
+import com.studyflow.repository.ReminderRepository;
+import com.studyflow.repository.TaskRepository;
+import com.studyflow.repository.NotificationRepository;
+import com.studyflow.service.NotificationService;
 import com.studyflow.model.Reminder;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.sql.SQLException;
 import com.studyflow.patterns.observer.ReminderNotificationHandler;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
@@ -46,10 +53,30 @@ public class MainApp extends Application {
     public void start(Stage primaryStage) {
 
         NotificationDispatcher publisher = new NotificationDispatcher();
-        TaskService taskService = new TaskService(publisher, new TaskNotificationCreator());
-        ReminderService reminderService = new ReminderService(publisher, new ReminderNotificationCreator());
-        StudyFlowFacade studyFlowFacade = new StudyFlowFacade(taskService, reminderService);
-        notificationCenterController = new NotificationCenterController();
+        TaskService taskService;
+        ReminderService reminderService;
+        NotificationService notificationService;
+        try {
+            DatabaseManager.initializeDatabase();
+            notificationService = new NotificationService(new NotificationRepository());
+            taskService = new TaskService(publisher, new TaskNotificationCreator(),
+                    new TaskRepository(), notificationService);
+            reminderService = new ReminderService(publisher, new ReminderNotificationCreator(),
+                    new ReminderRepository(), notificationService);
+        } catch (SQLException | IllegalStateException exception) {
+            System.err.println("Could not initialize the StudyFlow database or load saved tasks, reminders, and notifications.");
+            exception.printStackTrace(System.err);
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("Database Startup Failed");
+            alert.setHeaderText("StudyFlow could not start");
+            alert.setContentText("The database could not be initialized or saved tasks, reminders, and notifications could not be loaded. See the console for details.");
+            alert.showAndWait();
+            javafx.application.Platform.exit();
+            return;
+        }
+        StudyFlowFacade studyFlowFacade = new StudyFlowFacade(taskService, reminderService, notificationService);
+        notificationCenterController = new NotificationCenterController(studyFlowFacade);
+        notificationCenterController.restoreHistory(studyFlowFacade.getAllNotifications());
         publisher.subscribe(new NotificationCenterHandler(notificationCenterController));
 
         // Main layout
@@ -140,6 +167,15 @@ public class MainApp extends Application {
         // Create the dashboard controller
         dashboardController = new DashboardController(reminderList, reminderCount);
 
+        LocalDateTime now = LocalDateTime.now();
+        for (Reminder reminder : studyFlowFacade.getAllReminders()) {
+            if (reminder.getTriggerTime().isAfter(now)
+                    && !reminder.isTriggered()
+                    && !reminder.isCancelled()) {
+                dashboardController.displayScheduledReminder(reminder);
+            }
+        }
+
 // Register the dashboard notification handler
         publisher.subscribe(new ReminderNotificationHandler());
         publisher.subscribe(
@@ -220,7 +256,7 @@ public class MainApp extends Application {
                 messageField.clear();
                 datePicker.setValue(null);
                 timeField.clear();
-            } catch (IllegalArgumentException exception) {
+            } catch (IllegalArgumentException | IllegalStateException exception) {
                 validationMessage.setStyle("-fx-text-fill: #C53030;");
                 validationMessage.setText("Could not add the reminder. Please try again.");
             }
