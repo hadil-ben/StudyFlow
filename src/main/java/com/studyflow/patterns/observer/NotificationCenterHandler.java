@@ -3,7 +3,7 @@ package com.studyflow.patterns.observer;
 import com.studyflow.controller.NotificationCenterController;
 import com.studyflow.model.StudyFlowNotification;
 
-public class NotificationCenterHandler implements NotificationReceiver {
+public class NotificationCenterHandler implements NotificationReceiverSubscriber {
 
     private final NotificationCenterController controller;
 

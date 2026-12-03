@@ -6,10 +6,8 @@ import com.studyflow.model.StudyFlowNotification;
 import com.studyflow.model.Task;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
-import com.studyflow.patterns.strategy.DisplayOptions;
-import com.studyflow.patterns.strategy.NormalNotificationStrategy;
-import com.studyflow.patterns.strategy.NotificationManager;
-import com.studyflow.patterns.strategy.NotificationPresenter;
+import com.studyflow.patterns.observer.NotificationDispatcher;
+import com.studyflow.patterns.observer.NotificationReceiver;
 import com.studyflow.repository.DatabaseManager;
 import com.studyflow.repository.NotificationRepository;
 import com.studyflow.repository.ReminderRepository;
@@ -92,11 +90,15 @@ public class NotificationPersistenceIntegrationCheck extends Application {
 
     private static void verifyTaskNotificationPersistsBeforeBroadcastAndDeduplicatesAfterRestart(
             NotificationRepository notificationRepository, TaskRepository taskRepository) throws Exception {
+        NotificationDispatcher dispatcher = new NotificationDispatcher();
         AtomicInteger broadcasts = new AtomicInteger();
-        NotificationManager dispatcher = new NotificationManager(new NormalNotificationStrategy(),
-                new NotificationPresenter() {
+        dispatcher.subscribe(new NotificationReceiver() {
             @Override
-            public void record(StudyFlowNotification notification) {
+            public void update(Reminder reminder) {
+            }
+
+            @Override
+            public void update(StudyFlowNotification notification) {
                 try {
                     if (notificationRepository.getNotificationById(notification.getId()).isEmpty()) {
                         throw new AssertionError("Task notification was broadcast before it was persisted.");
@@ -105,19 +107,6 @@ public class NotificationPersistenceIntegrationCheck extends Application {
                 } catch (java.sql.SQLException exception) {
                     throw new IllegalStateException(exception);
                 }
-            }
-
-            @Override
-            public void show(StudyFlowNotification notification, DisplayOptions options) {
-            }
-
-            @Override
-            public void showSummary(List<StudyFlowNotification> notifications, DisplayOptions options) {
-            }
-
-            @Override
-            public boolean isAcknowledged(UUID notificationId) {
-                return false;
             }
         });
 
@@ -156,11 +145,15 @@ public class NotificationPersistenceIntegrationCheck extends Application {
 
     private static void verifyReminderNotificationPersistenceAndRestartDeduplication(
             NotificationRepository notificationRepository, ReminderRepository reminderRepository) throws Exception {
+        NotificationDispatcher dispatcher = new NotificationDispatcher();
         AtomicInteger broadcasts = new AtomicInteger();
-        NotificationManager dispatcher = new NotificationManager(new NormalNotificationStrategy(),
-                new NotificationPresenter() {
+        dispatcher.subscribe(new NotificationReceiver() {
             @Override
-            public void record(StudyFlowNotification notification) {
+            public void update(Reminder reminder) {
+            }
+
+            @Override
+            public void update(StudyFlowNotification notification) {
                 try {
                     if (notificationRepository.getNotificationById(notification.getId()).isEmpty()) {
                         throw new AssertionError("Reminder notification was broadcast before it was persisted.");
@@ -169,19 +162,6 @@ public class NotificationPersistenceIntegrationCheck extends Application {
                 } catch (java.sql.SQLException exception) {
                     throw new IllegalStateException(exception);
                 }
-            }
-
-            @Override
-            public void show(StudyFlowNotification notification, DisplayOptions options) {
-            }
-
-            @Override
-            public void showSummary(List<StudyFlowNotification> notifications, DisplayOptions options) {
-            }
-
-            @Override
-            public boolean isAcknowledged(UUID notificationId) {
-                return false;
             }
         });
 

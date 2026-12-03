@@ -2,8 +2,8 @@ package com.studyflow.service;
 
 import com.studyflow.model.Task;
 import com.studyflow.model.StudyFlowNotification;
+import com.studyflow.patterns.observer.NotificationDispatcher;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
-import com.studyflow.patterns.strategy.NotificationManager;
 import com.studyflow.repository.TaskRepository;
 
 import java.sql.SQLException;
@@ -19,24 +19,24 @@ public class TaskService {
 
     private final Map<UUID, Task> tasks = new LinkedHashMap<>();
     private final Map<UUID, java.util.Set<StudyFlowNotification.Type>> sentNotifications = new LinkedHashMap<>();
-    private final NotificationManager notificationManager;
+    private final NotificationDispatcher publisher;
     private final TaskNotificationCreator notificationCreator;
     private final TaskRepository taskRepository;
     private final NotificationService notificationService;
 
-    public TaskService(NotificationManager notificationManager, TaskNotificationCreator notificationCreator) {
-        this(notificationManager, notificationCreator, new TaskRepository(), new NotificationService());
+    public TaskService(NotificationDispatcher publisher, TaskNotificationCreator notificationCreator) {
+        this(publisher, notificationCreator, new TaskRepository(), new NotificationService());
     }
 
-    public TaskService(NotificationManager notificationManager, TaskNotificationCreator notificationCreator,
+    public TaskService(NotificationDispatcher publisher, TaskNotificationCreator notificationCreator,
                        TaskRepository taskRepository) {
-        this(notificationManager, notificationCreator, taskRepository, new NotificationService());
+        this(publisher, notificationCreator, taskRepository, new NotificationService());
     }
 
-    public TaskService(NotificationManager notificationManager, TaskNotificationCreator notificationCreator,
+    public TaskService(NotificationDispatcher publisher, TaskNotificationCreator notificationCreator,
                        TaskRepository taskRepository, NotificationService notificationService) {
-        if (notificationManager == null) {
-            throw new IllegalArgumentException("Notification manager cannot be null.");
+        if (publisher == null) {
+            throw new IllegalArgumentException("Notification dispatcher cannot be null.");
         }
         if (notificationCreator == null) {
             throw new IllegalArgumentException("Task notification creator cannot be null.");
@@ -47,7 +47,7 @@ public class TaskService {
         if (notificationService == null) {
             throw new IllegalArgumentException("Notification service cannot be null.");
         }
-        this.notificationManager = notificationManager;
+        this.publisher = publisher;
         this.notificationCreator = notificationCreator;
         this.taskRepository = taskRepository;
         this.notificationService = notificationService;
@@ -162,7 +162,7 @@ public class TaskService {
             boolean newlySaved = notificationService.saveNotification(notification);
             sent.add(type);
             if (newlySaved) {
-                notificationManager.sendNotification(notification);
+                publisher.notifySubscribers(notification);
             }
         }
     }

@@ -3,7 +3,7 @@ package com.studyflow.patterns.observer;
 import com.studyflow.model.Reminder;
 import com.studyflow.model.StudyFlowNotification;
 
-public interface NotificationReceiver {
+public interface NotificationReceiverSubscriber {
 
     void update(Reminder reminder);
 
