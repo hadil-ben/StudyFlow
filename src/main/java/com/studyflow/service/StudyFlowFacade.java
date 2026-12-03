@@ -73,7 +73,8 @@ public class StudyFlowFacade {
         taskService.checkTaskNotifications();
     }
 
-    public void checkDueReminders() {
-        reminderService.checkDueReminders();
+    /** Triggers due reminders and returns the ones triggered by this call. */
+    public List<Reminder> checkDueReminders() {
+        return reminderService.checkDueReminders();
     }
 }

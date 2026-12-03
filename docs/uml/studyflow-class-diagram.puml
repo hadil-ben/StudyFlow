@@ -57,13 +57,13 @@ package "com.studyflow.service" <<Service>> {
     + deleteTask(taskId: UUID): boolean
     + addReminder(reminder: Reminder): void
     + checkTaskNotifications(): void
-    + checkDueReminders(): void
+    + checkDueReminders(): List<Reminder>
   }
 
   class TaskService {
     - tasks: Map<UUID, Task>
     - sentNotifications: Map<UUID, Set<StudyFlowNotification.Type>>
-    - publisher: Publisher
+    - notificationManager: NotificationManager
     - notificationCreator: TaskNotificationCreator
     + addTask(task: Task): void
     + getAllTasks(): List<Task>
@@ -75,13 +75,13 @@ package "com.studyflow.service" <<Service>> {
   }
 
   class ReminderService {
-    - publisher: Publisher
+    - notificationManager: NotificationManager
     - notificationCreator: ReminderNotificationCreator
     - reminders: Map<UUID, Reminder>
     + addReminder(reminder: Reminder): void
     + removeReminder(id: UUID): void
-    + checkDueReminders(): void
-    + triggerReminder(reminder: Reminder): void
+    + checkDueReminders(): List<Reminder>
+    + triggerReminder(reminder: Reminder): boolean
   }
 }
 
@@ -136,33 +136,83 @@ package "com.studyflow.model" <<Model>> {
   }
 }
 
-package "com.studyflow.patterns.observer" <<Observer — Behavioral>> {
-  class Publisher <<subject>> {
-    - subscribers: List<Subscriber>
-    + subscribe(subscriber: Subscriber): void
-    + unsubscribe(subscriber: Subscriber): void
-    + notifySubscribers(reminder: Reminder): void
-    + notifySubscribers(notification: StudyFlowNotification): void
+package "com.studyflow.patterns.strategy" <<Strategy — Behavioral>> {
+  class NotificationManager <<context>> {
+    - strategy: NotificationStrategy
+    - scheduler: NotificationScheduler
+    + NotificationManager(strategy: NotificationStrategy, presenter: NotificationPresenter)
+    + setStrategy(strategy: NotificationStrategy): void
+    + sendNotification(notification: StudyFlowNotification): void
+    + sendNotification(notification: StudyFlowNotification, priority: NotificationPriority): void
+    + cancel(notificationId: UUID): boolean
+    + close(): void
   }
 
-  interface Subscriber <<observer interface>> {
-    + update(reminder: Reminder): void
-    + update(notification: StudyFlowNotification): void
+  interface NotificationStrategy <<strategy>> {
+    + deliver(notification: StudyFlowNotification, priority: NotificationPriority, context: DeliveryContext): void
+    + deactivate(context: DeliveryContext): void
   }
 
-  class DashboardListener <<concrete observer>> {
-    - dashboardController: DashboardController
-    + update(reminder: Reminder): void
+  class NormalNotificationStrategy <<concrete strategy>>
+  class SilentNotificationStrategy <<concrete strategy>>
+  class PopupNotificationStrategy <<concrete strategy>>
+  class RepeatedNotificationStrategy <<concrete strategy>> {
+    - repeatCount: int
+    - interval: Duration
+    - maxRepetitions: int
+  }
+  class GroupedNotificationStrategy <<concrete strategy>> {
+    - window: Duration
+    - maxGroupSize: int
+  }
+  class ScheduledNotificationStrategy <<concrete strategy>> {
+    + {static} at(when: LocalDateTime): ScheduledNotificationStrategy
+    + {static} after(delay: Duration): ScheduledNotificationStrategy
   }
 
-  class DesktopNotificationListener <<concrete observer>> {
-    + update(reminder: Reminder): void
+  enum NotificationPriority {
+    NORMAL
+    IMPORTANT
+    URGENT
+    CRITICAL
+    + styleClass(): String
+    + sound(): SoundCue
+    + repetitions(): int
+    + {static} defaultFor(notification: StudyFlowNotification): NotificationPriority
   }
 
-  class NotificationCenterListener <<concrete observer>> {
-    - controller: NotificationCenterController
-    + update(reminder: Reminder): void
-    + update(notification: StudyFlowNotification): void
+  enum SoundCue {
+    NORMAL
+    POPUP
+    IMPORTANT
+    EMERGENCY
+    CRITICAL_ALERT
+  }
+
+  class DisplayOptions <<record>> {
+    priority: NotificationPriority
+    sound: SoundCue
+    duration: Duration
+    prominent: boolean
+  }
+
+  class DeliveryContext <<record>> {
+    presenter: NotificationPresenter
+    scheduler: NotificationScheduler
+  }
+
+  interface NotificationPresenter {
+    + record(notification: StudyFlowNotification): void
+    + show(notification: StudyFlowNotification, options: DisplayOptions): void
+    + showSummary(notifications: List<StudyFlowNotification>, options: DisplayOptions): void
+    + isAcknowledged(notificationId: UUID): boolean
+  }
+
+  class NotificationScheduler {
+    + schedule(owner: Object, key: UUID, delay: Duration, task: Runnable): void
+    + cancel(key: UUID): boolean
+    + cancelOwner(owner: Object): void
+    + close(): void
   }
 }
 
@@ -182,16 +232,13 @@ package "com.studyflow.patterns.factory" <<Factory Method — Creational>> {
 }
 
 ' Application wiring: MainApp constructs services, facade, controllers, and listeners.
-MainApp ..> Publisher : creates / registers
+MainApp ..> NotificationManager : creates / switches strategy
 MainApp ..> TaskService : constructs
 MainApp ..> ReminderService : constructs
 MainApp ..> StudyFlowFacade : constructs
 MainApp ..> TaskController : constructs
 MainApp ..> DashboardController : constructs
 MainApp ..> NotificationCenterController : constructs
-MainApp ..> DashboardListener : registers
-MainApp ..> DesktopNotificationListener : registers
-MainApp ..> NotificationCenterListener : registers
 
 ' MVC/application dependencies.
 TaskController --> StudyFlowFacade : delegates task operations
@@ -204,20 +251,28 @@ NotificationCenterController ..> StudyFlowNotification : stores / displays
 ' Services retain business rules and publish model events.
 TaskService "1" o--> "0..*" Task : manages
 ReminderService "1" o--> "0..*" Reminder : manages
-TaskService --> Publisher : publishes notifications
-ReminderService --> Publisher : publishes reminder + notification
+TaskService --> NotificationManager : sends notifications
+ReminderService --> NotificationManager : sends notifications
 TaskService --> TaskNotificationCreator : creates task events
 ReminderService --> ReminderNotificationCreator : creates reminder event
 
-' Observer pattern: subject holds a collection of observers.
-Publisher "1" o--> "0..*" Subscriber : subscribers
-Subscriber <|.. DashboardListener
-Subscriber <|.. DesktopNotificationListener
-Subscriber <|.. NotificationCenterListener
-DashboardListener --> "1" DashboardController : updates
-NotificationCenterListener --> "1" NotificationCenterController : updates
-Publisher ..> Reminder : event overload
-Publisher ..> StudyFlowNotification : event overload
+' Strategy pattern: the context delegates delivery to the current strategy.
+NotificationManager "1" o--> "1" NotificationStrategy : strategy
+NotificationStrategy <|.. NormalNotificationStrategy
+NotificationStrategy <|.. SilentNotificationStrategy
+NotificationStrategy <|.. PopupNotificationStrategy
+NotificationStrategy <|.. RepeatedNotificationStrategy
+NotificationStrategy <|.. GroupedNotificationStrategy
+NotificationStrategy <|.. ScheduledNotificationStrategy
+NotificationStrategy ..> NotificationPriority : uses (separate concept)
+NotificationStrategy ..> DeliveryContext : uses
+DeliveryContext --> NotificationPresenter
+DeliveryContext --> NotificationScheduler
+NotificationPresenter <|.. NotificationCenterController
+NotificationPresenter ..> DisplayOptions
+DisplayOptions --> NotificationPriority
+NotificationPriority --> SoundCue
+NotificationManager ..> StudyFlowNotification : delivers
 
 ' Factory Method pattern and shared product.
 NotificationCreator <|-- TaskNotificationCreator

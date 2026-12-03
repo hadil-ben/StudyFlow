@@ -131,3 +131,41 @@
 .notification-panel .list-cell:hover { -fx-background-color: #F6F8FC; }
 .notification-source-task { -fx-background-color: #EDF2FF; -fx-text-fill: #3D61C5; }
 .notification-source-reminder { -fx-background-color: #FFF5E8; -fx-text-fill: #A7661B; }
+
+/* ---- Notification popups: appearance by priority (Strategy + priority) ---- */
+.popup-icon { -fx-font-size: 18px; }
+.popup-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #17243A; }
+.popup-message { -fx-font-size: 12px; -fx-text-fill: #4A5568; }
+.popup-action {
+    -fx-background-color: rgba(23, 36, 58, 0.08);
+    -fx-text-fill: #17243A;
+    -fx-font-size: 11px;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.popup-action:hover { -fx-background-color: rgba(23, 36, 58, 0.16); }
+.popup-prominent { -fx-padding: 16 20 16 20; -fx-border-width: 2; }
+.popup-prominent .popup-title { -fx-font-size: 15px; }
+.popup-prominent .popup-message { -fx-font-size: 13px; }
+
+.notification-popup.priority-normal { -fx-border-color: #E3E9F1; }
+.notification-popup.priority-important {
+    -fx-background-color: #FFF4E5;
+    -fx-border-color: #F28C28;
+    -fx-border-width: 1.5;
+}
+.notification-popup.priority-urgent {
+    -fx-background-color: #FFECEC;
+    -fx-border-color: #E53E3E;
+    -fx-border-width: 2;
+}
+.notification-popup.priority-critical {
+    -fx-background-color: #7A1111;
+    -fx-border-color: #4A0A0A;
+    -fx-border-width: 2;
+}
+.priority-critical .popup-title,
+.priority-critical .popup-message,
+.priority-critical .popup-icon { -fx-text-fill: white; }
+.priority-critical .popup-action { -fx-background-color: rgba(255, 255, 255, 0.22); -fx-text-fill: white; }
+.priority-critical .popup-action:hover { -fx-background-color: rgba(255, 255, 255, 0.34); }

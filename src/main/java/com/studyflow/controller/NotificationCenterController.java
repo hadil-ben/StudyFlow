@@ -1,6 +1,8 @@
 package com.studyflow.controller;
 
 import com.studyflow.model.StudyFlowNotification;
+import com.studyflow.patterns.strategy.DisplayOptions;
+import com.studyflow.patterns.strategy.NotificationPresenter;
 import com.studyflow.service.StudyFlowFacade;
 import javafx.animation.PauseTransition;
 import javafx.animation.FadeTransition;
@@ -27,12 +29,14 @@ import javafx.util.Duration;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-public class NotificationCenterController {
+public class NotificationCenterController implements NotificationPresenter {
 
     private static final DateTimeFormatter TIME_FORMAT =
             DateTimeFormatter.ofPattern("MMM d 'at' h:mm a");
@@ -54,7 +58,16 @@ public class NotificationCenterController {
     private final FadeTransition temporaryFadeIn = new FadeTransition(Duration.millis(130));
     private FadeTransition temporaryFadeOut;
     private boolean showingAll;
-    private final StudyFlowFacade studyFlowFacade;
+    private StudyFlowFacade studyFlowFacade;
+    private final SoundPlayer soundPlayer = new SoundPlayer();
+    /** Notifications the user acknowledged or dismissed; bounded so it cannot grow forever. */
+    private final Set<UUID> acknowledged = Collections.newSetFromMap(Collections.synchronizedMap(
+            new LinkedHashMap<UUID, Boolean>() {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<UUID, Boolean> eldest) {
+                    return size() > 256;
+                }
+            }));
 
     public NotificationCenterController() {
         this(null);
@@ -106,6 +119,11 @@ public class NotificationCenterController {
         refreshList();
     }
 
+    /** The facade is created after the notification manager, which needs this controller first. */
+    public void setFacade(StudyFlowFacade studyFlowFacade) {
+        this.studyFlowFacade = studyFlowFacade;
+    }
+
     public Node getBellNode() {
         return bellNode;
     }
@@ -121,7 +139,8 @@ public class NotificationCenterController {
         refreshList();
     }
 
-    public void receive(StudyFlowNotification notification) {
+    @Override
+    public void record(StudyFlowNotification notification) {
         Platform.runLater(() -> {
             if (notification == null || !notificationIds.add(notification.getId())) {
                 return;
@@ -129,11 +148,51 @@ public class NotificationCenterController {
             history.add(0, notification);
             updateUnreadBadge();
             refreshList();
-            showTemporaryPopup(notification);
             if (dropdown.isShowing()) {
                 repositionDropdown();
             }
         });
+    }
+
+    @Override
+    public void show(StudyFlowNotification notification, DisplayOptions options) {
+        Platform.runLater(() -> {
+            if (notification == null || options == null) {
+                return;
+            }
+            soundPlayer.play(options.sound());
+            showAlert(NotificationPopupFactory.singleCard(notification, options,
+                    () -> acknowledge(notification)), options);
+        });
+    }
+
+    @Override
+    public void showSummary(List<StudyFlowNotification> notifications, DisplayOptions options) {
+        List<StudyFlowNotification> items = List.copyOf(notifications);
+        Platform.runLater(() -> {
+            soundPlayer.play(options.sound());
+            showAlert(NotificationPopupFactory.summaryCard(items, options,
+                    this::viewAllNotifications, this::fadeOutTemporaryPopup), options);
+        });
+    }
+
+    @Override
+    public boolean isAcknowledged(UUID notificationId) {
+        return acknowledged.contains(notificationId);
+    }
+
+    private void acknowledge(StudyFlowNotification notification) {
+        acknowledged.add(notification.getId());
+        markRead(notification);
+        fadeOutTemporaryPopup();
+    }
+
+    private void viewAllNotifications() {
+        fadeOutTemporaryPopup();
+        showingAll = true;
+        seeAllButton.setText("Show recent notifications");
+        refreshList();
+        showDropdown();
     }
 
     private VBox createDropdown() {
@@ -216,42 +275,38 @@ public class NotificationCenterController {
         dropdownHideDelay.playFromStart();
     }
 
-    private void showTemporaryPopup(StudyFlowNotification notification) {
+    private void showAlert(HBox card, DisplayOptions options) {
         temporaryTimer.stop();
         temporaryFadeIn.stop();
         if (temporaryFadeOut != null) {
             temporaryFadeOut.stop();
         }
         temporaryPopup.hide();
-        Label icon = new Label(iconFor(notification.getType()));
-        icon.setStyle("-fx-font-size: 18px;");
-        Label sourceLabel = new Label(notification.getSource().getLabel());
-        styleSource(sourceLabel, notification);
-        Label taskTitle = new Label(notification.getSourceTitle());
-        taskTitle.setStyle("-fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #17243A;");
-        Label message = new Label(notification.getMessage());
-        message.setStyle("-fx-font-size: 12px; -fx-text-fill: #4A5568;");
-        VBox text = new VBox(3, sourceLabel, taskTitle, message);
-        HBox.setHgrow(text, Priority.ALWAYS);
-        HBox card = new HBox(10, icon, text);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(12, 15, 12, 15));
-        card.setPrefWidth(320);
-        card.getStyleClass().add("notification-popup");
         card.setEffect(new DropShadow(14, Color.rgb(23, 36, 58, 0.22)));
         card.setOpacity(0);
         temporaryPopup.getContent().setAll(card);
 
         Window owner = bellButton.getScene() == null ? null : bellButton.getScene().getWindow();
         Bounds bounds = bellButton.localToScreen(bellButton.getBoundsInLocal());
-        if (owner != null && bounds != null) {
-            temporaryPopup.show(owner, bounds.getMaxX() - 328, bounds.getMaxY() + 6);
-            temporaryFadeIn.setNode(card);
-            temporaryFadeIn.setFromValue(0);
-            temporaryFadeIn.setToValue(1);
-            temporaryFadeIn.playFromStart();
-            temporaryTimer.playFromStart();
+        if (owner == null || bounds == null) {
+            return;
         }
+        double x;
+        double y;
+        if (options.prominent()) {
+            x = owner.getX() + (owner.getWidth() - card.getPrefWidth()) / 2;
+            y = owner.getY() + 90;
+        } else {
+            x = bounds.getMaxX() - card.getPrefWidth() - 8;
+            y = bounds.getMaxY() + 6;
+        }
+        temporaryPopup.show(owner, x, y);
+        temporaryFadeIn.setNode(card);
+        temporaryFadeIn.setFromValue(0);
+        temporaryFadeIn.setToValue(1);
+        temporaryFadeIn.playFromStart();
+        temporaryTimer.setDuration(Duration.millis(options.duration().toMillis()));
+        temporaryTimer.playFromStart();
     }
 
     private void fadeOutTemporaryPopup() {
@@ -290,25 +345,9 @@ public class NotificationCenterController {
         refreshList();
     }
 
-    private static String iconFor(StudyFlowNotification.Type type) {
-        return switch (type) {
-            case UPCOMING_DEADLINE -> "\u25F7";
-            case DUE_TODAY -> "\u23F0";
-            case OVERDUE -> "\u26A0";
-            case COMPLETED -> "\u2713";
-            case REMINDER_DUE -> "\uD83D\uDD14";
-        };
-    }
-
     private static String linkStyle() {
         return "-fx-background-color: transparent; -fx-text-fill: #3457D5; " +
                 "-fx-font-size: 11px; -fx-cursor: hand;";
-    }
-
-    private static void styleSource(Label source, StudyFlowNotification notification) {
-        source.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 3 7 3 7; -fx-background-radius: 8;");
-        source.getStyleClass().add(notification.getSource() == StudyFlowNotification.Source.TASK
-                ? "notification-source-task" : "notification-source-reminder");
     }
 
     public void close() {
@@ -321,6 +360,7 @@ public class NotificationCenterController {
         }
         temporaryPopup.hide();
         dropdown.hide();
+        soundPlayer.stopAll();
     }
 
     private final class NotificationCell extends ListCell<StudyFlowNotification> {
@@ -333,10 +373,10 @@ public class NotificationCenterController {
                 setStyle("");
                 return;
             }
-            Label icon = new Label(iconFor(notification.getType()));
+            Label icon = new Label(NotificationPopupFactory.iconFor(notification.getType()));
             icon.setStyle("-fx-font-size: 16px;");
             Label source = new Label(notification.getSource().getLabel());
-            styleSource(source, notification);
+            NotificationPopupFactory.styleSource(source, notification);
             Label taskTitle = new Label(notification.getSourceTitle());
             taskTitle.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #17243A;");
             Label message = new Label(notification.getMessage());

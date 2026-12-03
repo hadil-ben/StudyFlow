@@ -24,9 +24,6 @@ import javafx.util.Duration;
 import com.studyflow.controller.DashboardController;
 import com.studyflow.controller.TaskController;
 import com.studyflow.controller.NotificationCenterController;
-import com.studyflow.patterns.observer.NotificationDispatcher;
-import com.studyflow.patterns.observer.DashboardNotificationHandler;
-import com.studyflow.patterns.observer.NotificationCenterHandler;
 import com.studyflow.service.ReminderService;
 import com.studyflow.service.TaskService;
 import com.studyflow.service.StudyFlowFacade;
@@ -36,11 +33,26 @@ import com.studyflow.repository.TaskRepository;
 import com.studyflow.repository.NotificationRepository;
 import com.studyflow.service.NotificationService;
 import com.studyflow.model.Reminder;
+import com.studyflow.model.StudyFlowNotification;
+import com.studyflow.patterns.strategy.GroupedNotificationStrategy;
+import com.studyflow.patterns.strategy.NormalNotificationStrategy;
+import com.studyflow.patterns.strategy.NotificationManager;
+import com.studyflow.patterns.strategy.NotificationPriority;
+import com.studyflow.patterns.strategy.NotificationStrategy;
+import com.studyflow.patterns.strategy.PopupNotificationStrategy;
+import com.studyflow.patterns.strategy.RepeatedNotificationStrategy;
+import com.studyflow.patterns.strategy.ScheduledNotificationStrategy;
+import com.studyflow.patterns.strategy.SilentNotificationStrategy;
+import javafx.scene.control.ComboBox;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.sql.SQLException;
-import com.studyflow.patterns.observer.ReminderNotificationHandler;
 import com.studyflow.patterns.factory.TaskNotificationCreator;
 import com.studyflow.patterns.factory.ReminderNotificationCreator;
 public class MainApp extends Application {
@@ -48,20 +60,24 @@ public class MainApp extends Application {
     private DashboardController dashboardController;
     private TaskController taskController;
     private NotificationCenterController notificationCenterController;
+    private NotificationManager notificationManager;
 
     @Override
     public void start(Stage primaryStage) {
 
-        NotificationDispatcher publisher = new NotificationDispatcher();
+        // Strategy pattern: the manager delegates delivery to the current NotificationStrategy.
+        notificationCenterController = new NotificationCenterController();
+        notificationManager = new NotificationManager(new NormalNotificationStrategy(),
+                notificationCenterController);
         TaskService taskService;
         ReminderService reminderService;
         NotificationService notificationService;
         try {
             DatabaseManager.initializeDatabase();
             notificationService = new NotificationService(new NotificationRepository());
-            taskService = new TaskService(publisher, new TaskNotificationCreator(),
+            taskService = new TaskService(notificationManager, new TaskNotificationCreator(),
                     new TaskRepository(), notificationService);
-            reminderService = new ReminderService(publisher, new ReminderNotificationCreator(),
+            reminderService = new ReminderService(notificationManager, new ReminderNotificationCreator(),
                     new ReminderRepository(), notificationService);
         } catch (SQLException | IllegalStateException exception) {
             System.err.println("Could not initialize the StudyFlow database or load saved tasks, reminders, and notifications.");
@@ -71,13 +87,13 @@ public class MainApp extends Application {
             alert.setHeaderText("StudyFlow could not start");
             alert.setContentText("The database could not be initialized or saved tasks, reminders, and notifications could not be loaded. See the console for details.");
             alert.showAndWait();
+            notificationManager.close();
             javafx.application.Platform.exit();
             return;
         }
         StudyFlowFacade studyFlowFacade = new StudyFlowFacade(taskService, reminderService, notificationService);
-        notificationCenterController = new NotificationCenterController(studyFlowFacade);
+        notificationCenterController.setFacade(studyFlowFacade);
         notificationCenterController.restoreHistory(studyFlowFacade.getAllNotifications());
-        publisher.subscribe(new NotificationCenterHandler(notificationCenterController));
 
         // Main layout
         BorderPane root = new BorderPane();
@@ -119,7 +135,9 @@ public class MainApp extends Application {
 
         Region headerSpacer = new Region();
         HBox.setHgrow(headerSpacer, Priority.ALWAYS);
-        header.getChildren().addAll(pageTitle, headerSpacer, notificationCenterController.getBellNode());
+        header.setSpacing(8);
+        header.getChildren().addAll(pageTitle, headerSpacer, createStrategyControls(),
+                notificationCenterController.getBellNode());
 
         // 3. Main content
         VBox content = new VBox(13);
@@ -176,11 +194,6 @@ public class MainApp extends Application {
             }
         }
 
-// Register the dashboard notification handler
-        publisher.subscribe(new ReminderNotificationHandler());
-        publisher.subscribe(
-                new DashboardNotificationHandler(dashboardController)
-        );
         reminderList.setPlaceholder(
                 new Label("No reminders yet. Your reminders will appear here.")
         );
@@ -283,7 +296,10 @@ public class MainApp extends Application {
                 return new javafx.concurrent.Task<>() {
                     @Override
                     protected Void call() {
-                        studyFlowFacade.checkDueReminders();
+                        // Pull model: the dashboard row is updated for each reminder just triggered.
+                        for (Reminder dueReminder : studyFlowFacade.checkDueReminders()) {
+                            dashboardController.displayReminder(dueReminder);
+                        }
                         studyFlowFacade.checkTaskNotifications();
                         return null;
                     }
@@ -303,9 +319,48 @@ public class MainApp extends Application {
         if (taskController != null) {
             taskController.close();
         }
+        if (notificationManager != null) {
+            notificationManager.close();
+        }
         if (notificationCenterController != null) {
             notificationCenterController.close();
         }
+    }
+
+    /** Lets the user switch the notification strategy at runtime and try each priority. */
+    private HBox createStrategyControls() {
+        Map<String, Supplier<NotificationStrategy>> strategies = new LinkedHashMap<>();
+        strategies.put("Normal", NormalNotificationStrategy::new);
+        strategies.put("Silent", SilentNotificationStrategy::new);
+        strategies.put("Popup", PopupNotificationStrategy::new);
+        strategies.put("Repeated", RepeatedNotificationStrategy::new);
+        strategies.put("Grouped", GroupedNotificationStrategy::new);
+        strategies.put("Scheduled (+10 s)",
+                () -> ScheduledNotificationStrategy.after(java.time.Duration.ofSeconds(10)));
+
+        ComboBox<String> strategyBox = new ComboBox<>();
+        strategyBox.getItems().addAll(strategies.keySet());
+        strategyBox.setValue("Normal");
+        strategyBox.setOnAction(event ->
+                notificationManager.setStrategy(strategies.get(strategyBox.getValue()).get()));
+
+        ComboBox<NotificationPriority> priorityBox = new ComboBox<>();
+        priorityBox.getItems().addAll(NotificationPriority.values());
+        priorityBox.setValue(NotificationPriority.NORMAL);
+
+        Button testButton = new Button("Test alert");
+        testButton.getStyleClass().add("primary-button");
+        testButton.setOnAction(event -> {
+            NotificationPriority priority = priorityBox.getValue();
+            StudyFlowNotification test = new StudyFlowNotification(UUID.randomUUID(), "Test alert",
+                    StudyFlowNotification.Source.TASK, StudyFlowNotification.Type.UPCOMING_DEADLINE,
+                    "Test notification with " + priority + " priority.", LocalDateTime.now());
+            notificationManager.sendNotification(test, priority);
+        });
+
+        HBox controls = new HBox(6, new Label("Alerts:"), strategyBox, priorityBox, testButton);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+        return controls;
     }
 
     private HBox createSidebarItem(String iconText, String text, boolean selected) {

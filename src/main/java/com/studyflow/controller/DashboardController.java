@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Updates the reminder list when the reminder observer receives an event. */
+/** Updates the reminder list when reminders become due. */
 public class DashboardController {
 
     private static final DateTimeFormatter DISPLAY_TIME =
